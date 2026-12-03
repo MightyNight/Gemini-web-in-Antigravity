@@ -2,6 +2,11 @@
 
 All notable changes to **Gemini-web-in-Antigravity** will be documented in this file.
 
+## v1.1.0 (2026-12-04)
+
+- **Execute URLs 白名单自动自查**：面板启动与状态刷新时只读核验 `~/.gemini/config/config.json` 中是否已放行 `execute_url(https://gemini.google.com)`（绝不修改配置文件、绝不泄露无关权限条目）。
+- **首次醒目提醒与一键隐藏**：未检测到放行规则或被拒绝时，面板顶部自动展示醒目配置指引卡片并支持「重新自查」；若确认已配置或暂不希望显示，可点击「已配置，后续隐藏」持久化隐藏。
+
 ## v1.0.0 (2026-12-04)
 
 - **三合一插件架构**：整合 MCP App 侧边栏开关、`PreInvocation` 0-Token 路由 Hook 与 `gemini-web-offload` 官方 `/browser` 协同 Skill。

@@ -13,6 +13,7 @@ export const DEFAULT_STATE = Object.freeze({
   routingProfile: 'balanced',
   autoStartDeepResearch: true,
   archiveThresholdChars: 2000,
+  setupNoticeDismissed: false,
   updatedAt: null,
 });
 
@@ -78,6 +79,10 @@ export function sanitizeState(raw) {
     typeof input.autoStartDeepResearch === 'boolean'
       ? input.autoStartDeepResearch
       : DEFAULT_STATE.autoStartDeepResearch;
+  const setupNoticeDismissed =
+    typeof input.setupNoticeDismissed === 'boolean'
+      ? input.setupNoticeDismissed
+      : DEFAULT_STATE.setupNoticeDismissed;
 
   let archiveThresholdChars = Number.isFinite(Number(input.archiveThresholdChars))
     ? Math.round(Number(input.archiveThresholdChars))
@@ -91,6 +96,7 @@ export function sanitizeState(raw) {
     routingProfile,
     autoStartDeepResearch,
     archiveThresholdChars,
+    setupNoticeDismissed,
     updatedAt,
   };
 }
@@ -187,4 +193,60 @@ export function buildEcoDirective(state) {
     ` 请激活并遵循 skill \`gemini-web-offload\`，使用官方 \`browser\` 子代理（\`Model="flash"\`，同会话通过 \`send_message\` 复用同一个已登录标签页）协同完成，严禁自动化登录或绕过白名单。` +
     ` ${drLine} 超过 ${s.archiveThresholdChars} 字或 Deep Research 结果请无损落盘并用 digest-report.mjs 回灌摘要。`
   );
+}
+
+function matchesGeminiExecuteRule(entry) {
+  if (typeof entry !== 'string') return false;
+  const m = entry.trim().match(/^execute_url\((.+)\)$/i);
+  if (!m) return false;
+  const inner = m[1].trim().toLowerCase();
+  if (
+    inner === '*' ||
+    inner === 'https://*' ||
+    inner === 'https://*.google.com' ||
+    inner === 'https://*.google.com/*' ||
+    inner === 'gemini.google.com' ||
+    inner === 'gemini.google.com/*'
+  ) {
+    return true;
+  }
+  return inner.replace(/\/?\*?$/, '') === 'https://gemini.google.com';
+}
+
+export function checkExecuteUrlPermission(configPathOverride) {
+  const configPath =
+    (typeof configPathOverride === 'string' && configPathOverride.trim()) ||
+    (process.env.GEMINI_WEB_ECO_CONFIG_PATH && process.env.GEMINI_WEB_ECO_CONFIG_PATH.trim()) ||
+    path.join(os.homedir(), '.gemini', 'config', 'config.json');
+
+  try {
+    if (!fs.existsSync(configPath)) {
+      return { status: 'unknown', matchedRule: null };
+    }
+    const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || !parsed.userSettings || typeof parsed.userSettings !== 'object') {
+      return { status: 'unknown', matchedRule: null };
+    }
+
+    const grants = parsed.userSettings.globalPermissionGrants;
+    if (!grants || typeof grants !== 'object') {
+      return { status: 'missing', matchedRule: null };
+    }
+
+    const denyList = Array.isArray(grants.deny) ? grants.deny : [];
+    const deniedMatch = denyList.find((entry) => matchesGeminiExecuteRule(entry));
+    if (deniedMatch) {
+      return { status: 'denied', matchedRule: deniedMatch };
+    }
+
+    const allowList = Array.isArray(grants.allow) ? grants.allow : [];
+    const allowedMatch = allowList.find((entry) => matchesGeminiExecuteRule(entry));
+    if (allowedMatch) {
+      return { status: 'allowed', matchedRule: allowedMatch };
+    }
+
+    return { status: 'missing', matchedRule: null };
+  } catch {
+    return { status: 'unknown', matchedRule: null };
+  }
 }

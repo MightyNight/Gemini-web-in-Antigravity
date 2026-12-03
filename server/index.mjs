@@ -11,13 +11,14 @@ import { z } from 'zod';
 import {
   PLUGIN_ROOT,
   VALID_PROFILES,
+  checkExecuteUrlPermission,
   readEcoState,
   readSessionCache,
   resolveDataDir,
   writeEcoState,
 } from './state.mjs';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const APP_URI = 'ui://gemini-web-eco/panel.html';
 
 function getPanelHtmlPath() {
@@ -87,18 +88,28 @@ registerAppTool(
     const dataDir = resolveDataDir();
     const state = readEcoState(dataDir);
     const activeSessionsCount = getActiveSessionsCount(dataDir);
+    const permissionCheck = checkExecuteUrlPermission();
+    const permLabel =
+      permissionCheck.status === 'allowed'
+        ? '已配置'
+        : permissionCheck.status === 'missing'
+          ? '未检测到'
+          : permissionCheck.status === 'denied'
+            ? '已拒绝'
+            : '未知';
 
     return {
       content: [
         {
           type: 'text',
-          text: `Gemini Web 节约模式当前为：${state.ecoMode ? '已开启' : '已关闭'}（策略: ${state.routingProfile}，自动落盘阈值: ${state.archiveThresholdChars} 字）。`,
+          text: `Gemini Web 节约模式当前为：${state.ecoMode ? '已开启' : '已关闭'}（策略: ${state.routingProfile}，自动落盘阈值: ${state.archiveThresholdChars} 字，Execute URLs 放行: ${permLabel}）。`,
         },
       ],
       structuredContent: {
         state,
         version: VERSION,
         activeSessionsCount,
+        permissionCheck,
       },
     };
   }
@@ -117,6 +128,7 @@ registerAppTool(
     const dataDir = resolveDataDir();
     const state = readEcoState(dataDir);
     const activeSessionsCount = getActiveSessionsCount(dataDir);
+    const permissionCheck = checkExecuteUrlPermission();
 
     return {
       content: [{ type: 'text', text: JSON.stringify(state) }],
@@ -124,6 +136,7 @@ registerAppTool(
         state,
         version: VERSION,
         activeSessionsCount,
+        permissionCheck,
       },
     };
   }
@@ -140,19 +153,28 @@ registerAppTool(
       routingProfile: z.enum(VALID_PROFILES).optional(),
       autoStartDeepResearch: z.boolean().optional(),
       archiveThresholdChars: z.number().int().min(500).max(20000).optional(),
+      setupNoticeDismissed: z.boolean().optional(),
     },
     _meta: { ui: { visibility: ['app'] } },
   },
-  async ({ ecoMode, routingProfile, autoStartDeepResearch, archiveThresholdChars }) => {
+  async ({
+    ecoMode,
+    routingProfile,
+    autoStartDeepResearch,
+    archiveThresholdChars,
+    setupNoticeDismissed,
+  }) => {
     const dataDir = resolveDataDir();
     const patch = {};
     if (typeof ecoMode === 'boolean') patch.ecoMode = ecoMode;
     if (typeof routingProfile === 'string') patch.routingProfile = routingProfile;
     if (typeof autoStartDeepResearch === 'boolean') patch.autoStartDeepResearch = autoStartDeepResearch;
     if (typeof archiveThresholdChars === 'number') patch.archiveThresholdChars = archiveThresholdChars;
+    if (typeof setupNoticeDismissed === 'boolean') patch.setupNoticeDismissed = setupNoticeDismissed;
 
     const state = writeEcoState(patch, dataDir);
     const activeSessionsCount = getActiveSessionsCount(dataDir);
+    const permissionCheck = checkExecuteUrlPermission();
 
     const statusText = state.ecoMode
       ? `已开启全局节约模式（${state.routingProfile}），所有对话下一轮自动生效。`
@@ -164,6 +186,7 @@ registerAppTool(
         state,
         version: VERSION,
         activeSessionsCount,
+        permissionCheck,
         message: statusText,
       },
     };

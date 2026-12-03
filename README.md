@@ -29,6 +29,7 @@
   - `research-only`（仅调研分流）：仅 Deep Research 与长文（>2,000 字）解析走 Web，日常短对话保持本地直出。
 - **单线程持久续聊**：同一会话内的后续追问通过 `send_message` 复用同一个已打开的 Gemini Web 标签页，无需重复登录或重载页面。
 - **隐私脱敏与 0-Token 摘要**：外发长文本前自动执行 `prepare-input.mjs` 扫描并支持 `--redact` 脱敏；长报告落盘后通过 `digest-report.mjs` 仅回灌目录行号与执行摘要，主模型上下文开销降低 80%–95%。
+- **Execute URLs 白名单自查**：侧边栏面板启动时自动只读核验 `https://gemini.google.com` 是否已放行，未放行时展示首次醒目配置提醒（支持一键重查与后续隐藏）。
 
 ---
 

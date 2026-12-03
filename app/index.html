@@ -76,6 +76,73 @@
       background: var(--color-background-tertiary, rgba(100, 116, 139, 0.12));
       color: var(--color-text-secondary, #64748b);
     }
+    .badge.warn {
+      background: var(--color-background-warning, rgba(245, 158, 11, 0.16));
+      color: var(--color-text-warning, #b45309);
+    }
+    .badge.danger {
+      background: var(--color-background-danger, rgba(239, 68, 68, 0.15));
+      color: var(--color-text-danger, #dc2626);
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .badge-row .badge {
+      margin-top: 0;
+    }
+    .alert-card {
+      border-radius: 10px;
+      padding: 12px;
+      border: 1.5px solid #f59e0b;
+      background: var(--color-background-warning, rgba(245, 158, 11, 0.1));
+    }
+    .alert-card.danger {
+      border-color: #ef4444;
+      background: var(--color-background-danger, rgba(239, 68, 68, 0.1));
+    }
+    .alert-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 0 0 6px 0;
+      color: var(--color-text-warning, #b45309);
+    }
+    .alert-card.danger .alert-title {
+      color: var(--color-text-danger, #dc2626);
+    }
+    .alert-body {
+      font-size: 12px;
+      margin: 0 0 8px 0;
+      color: var(--color-text-primary, #1e293b);
+    }
+    .inline-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .mini-btn {
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border-primary, #cbd5e1);
+      background: var(--color-background-primary, #ffffff);
+      color: var(--color-text-primary, #1e293b);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn.primary {
+      border-color: #d97706;
+      background: #f59e0b;
+      color: #ffffff;
+    }
+    .mini-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
     .switch {
       position: relative;
       display: inline-block;
@@ -244,8 +311,23 @@
           <span class="slider"></span>
         </label>
       </div>
-      <div class="badge off" id="eco-badge">已关闭 · 本地直连</div>
+      <div class="badge-row">
+        <div class="badge off" id="eco-badge">已关闭 · 本地直连</div>
+        <div class="badge off" id="perm-badge">白名单检测中...</div>
+      </div>
       <div class="status-line" id="status-msg" style="margin-top: 6px;">正在同步状态...</div>
+    </div>
+
+    <div class="alert-card" id="setup-alert-card" style="display: none;">
+      <div class="alert-title" id="setup-alert-title">⚠️ 尚未检测到 Gemini Web 放行规则</div>
+      <p class="alert-body" id="setup-alert-body">
+        请打开 <code>Settings → Browser → Browser Actuation Rules → Execute URLs</code>，添加
+        <code>https://gemini.google.com</code> 为 <code>Allow</code>，否则 <code>/browser</code> 访问会被拦截。
+      </p>
+      <div class="inline-actions">
+        <button class="mini-btn primary" id="btn-recheck-perm">重新自查</button>
+        <button class="mini-btn" id="btn-dismiss-notice">已配置，后续隐藏</button>
+      </div>
     </div>
 
     <div class="card">
@@ -317,6 +399,10 @@
           <li>首次遇到登录跳转时，请在浏览器标签页手动登录个人/家庭组 Google 账号（确认 <b>Google AI Pro</b> 标识）后回复 <code>Signed in, continue</code>。</li>
           <li>本插件仅通过官方 <code>/browser</code> 子代理协同，绝不自动输入密码、绕过验证或高频刷量。</li>
         </ol>
+        <div class="inline-actions">
+          <button class="mini-btn" id="btn-recheck-footer">重新自查白名单</button>
+          <button class="mini-btn" id="btn-restore-notice" style="display: none;">恢复顶部提醒</button>
+        </div>
       </details>
     </div>
   </div>

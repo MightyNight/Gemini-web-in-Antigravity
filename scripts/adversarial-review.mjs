@@ -272,6 +272,95 @@ try {
       assert.ok(!content.includes('\r\n'), `${rel} must use LF, not CRLF`);
     }
   });
+
+  // 7. Read-only Execute URLs permission self-check & zero-leakage test
+  await record('7. Execute URLs read-only self-check, dismiss flag & zero-leakage', async () => {
+    const { checkExecuteUrlPermission } = await import('../server/state.mjs');
+    const cfgAllowed = path.join(tempScratch, 'cfg-allowed.json');
+    const cfgMissing = path.join(tempScratch, 'cfg-missing.json');
+    const cfgDenied = path.join(tempScratch, 'cfg-denied.json');
+    const cfgCorrupt = path.join(tempScratch, 'cfg-corrupt.json');
+
+    const secretCmd = 'command(echo super_private_token_should_never_leak)';
+
+    fs.writeFileSync(
+      cfgAllowed,
+      JSON.stringify({
+        userSettings: {
+          globalPermissionGrants: {
+            allow: [secretCmd, 'execute_url(https://gemini.google.com)'],
+          },
+        },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      cfgMissing,
+      JSON.stringify({
+        userSettings: {
+          globalPermissionGrants: {
+            allow: [secretCmd],
+          },
+        },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      cfgDenied,
+      JSON.stringify({
+        userSettings: {
+          globalPermissionGrants: {
+            allow: ['execute_url(https://gemini.google.com)'],
+            deny: ['execute_url(https://gemini.google.com)'],
+          },
+        },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(cfgCorrupt, '{corrupted json', 'utf8');
+
+    const resAllowed = checkExecuteUrlPermission(cfgAllowed);
+    assert.equal(resAllowed.status, 'allowed');
+    assert.ok(!JSON.stringify(resAllowed).includes('super_private_token_should_never_leak'));
+
+    const resMissing = checkExecuteUrlPermission(cfgMissing);
+    assert.equal(resMissing.status, 'missing');
+    assert.ok(!JSON.stringify(resMissing).includes('super_private_token_should_never_leak'));
+
+    const resDenied = checkExecuteUrlPermission(cfgDenied);
+    assert.equal(resDenied.status, 'denied');
+
+    assert.equal(checkExecuteUrlPermission(cfgCorrupt).status, 'unknown');
+    assert.equal(checkExecuteUrlPermission(path.join(tempScratch, 'does-not-exist.json')).status, 'unknown');
+
+    // Verify MCP server exposes permissionCheck & setupNoticeDismissed at v1.1.0 without leaking unrelated grants
+    const transport = new StdioClientTransport({
+      command: 'node',
+      args: [path.join(rootDir, 'server', 'index.mjs')],
+      env: {
+        ...process.env,
+        GEMINI_WEB_ECO_DATA_DIR: tempDataDir,
+        GEMINI_WEB_ECO_CONFIG_PATH: cfgMissing,
+      },
+    });
+    const client = new Client({ name: 'perm-reviewer', version: '1.1.0' }, {});
+    await client.connect(transport);
+    try {
+      const openRes = await client.callTool({ name: 'open_eco_panel', arguments: {} });
+      assert.equal(openRes.structuredContent.version, '1.1.0');
+      assert.equal(openRes.structuredContent.permissionCheck.status, 'missing');
+      assert.ok(!JSON.stringify(openRes).includes('super_private_token_should_never_leak'));
+
+      const dismissRes = await client.callTool({
+        name: 'set_eco_state',
+        arguments: { setupNoticeDismissed: true },
+      });
+      assert.equal(dismissRes.structuredContent.state.setupNoticeDismissed, true);
+      assert.equal(dismissRes.structuredContent.permissionCheck.status, 'missing');
+    } finally {
+      await client.close();
+    }
+  });
 } finally {
   fs.rmSync(tempBase, { recursive: true, force: true });
 }

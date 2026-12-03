@@ -11,17 +11,24 @@ interface EcoState {
   routingProfile: RoutingProfile;
   autoStartDeepResearch: boolean;
   archiveThresholdChars: number;
+  setupNoticeDismissed?: boolean;
   updatedAt: string | null;
+}
+
+interface PermissionCheck {
+  status: 'allowed' | 'missing' | 'denied' | 'unknown';
+  matchedRule: string | null;
 }
 
 interface PanelPayload {
   state?: EcoState;
   version?: string;
   activeSessionsCount?: number;
+  permissionCheck?: PermissionCheck;
   message?: string;
 }
 
-const app = new App({ name: 'Gemini-web-in-Antigravity', version: '1.0.0' }, {});
+const app = new App({ name: 'Gemini-web-in-Antigravity', version: '1.1.0' }, {});
 
 let isSaving = false;
 
@@ -43,9 +50,60 @@ function setControlsDisabled(disabled: boolean) {
     .forEach((r) => (r.disabled = disabled));
 }
 
+function renderPermission(perm: PermissionCheck | undefined, dismissed: boolean) {
+  const permBadge = $('perm-badge');
+  const alertCard = $('setup-alert-card');
+  const alertTitle = $('setup-alert-title');
+  const alertBody = $('setup-alert-body');
+  const dismissBtn = $('btn-dismiss-notice');
+  const restoreBtn = $('btn-restore-notice');
+
+  const status = perm?.status || 'unknown';
+
+  if (status === 'allowed') {
+    permBadge.textContent = 'Execute URL 已放行';
+    permBadge.className = 'badge on';
+    alertCard.style.display = 'none';
+    restoreBtn.style.display = 'none';
+    return;
+  }
+
+  if (status === 'denied') {
+    permBadge.textContent = 'gemini.google.com 已被拒绝';
+    permBadge.className = 'badge danger';
+    alertCard.className = 'alert-card danger';
+    alertTitle.textContent = '⛔ 检测到 gemini.google.com 在拒绝列表中';
+    alertBody.innerHTML =
+      '请打开 <code>Settings → Browser → Browser Actuation Rules → Execute URLs</code>，移除对 <code>https://gemini.google.com</code> 的拒绝规则并设为 <code>Allow</code>。';
+    dismissBtn.style.display = 'none';
+    restoreBtn.style.display = 'none';
+    alertCard.style.display = 'block';
+    return;
+  }
+
+  if (status === 'missing') {
+    permBadge.textContent = '未放行 gemini.google.com';
+    permBadge.className = 'badge warn';
+    alertTitle.textContent = '⚠️ 尚未检测到 Gemini Web 放行规则';
+    alertBody.innerHTML =
+      '请打开 <code>Settings → Browser → Browser Actuation Rules → Execute URLs</code>，添加 <code>https://gemini.google.com</code> 为 <code>Allow</code>，否则 <code>/browser</code> 访问会被拦截。';
+  } else {
+    permBadge.textContent = '需手动核对白名单';
+    permBadge.className = 'badge off';
+    alertTitle.textContent = 'ℹ️ 请确认已放行 Gemini Web 域名';
+    alertBody.innerHTML =
+      '未能读取客户端权限配置。首次使用请确认 <code>Settings → Browser → Browser Actuation Rules → Execute URLs</code> 中已添加 <code>https://gemini.google.com</code> 为 <code>Allow</code>。';
+  }
+
+  alertCard.className = 'alert-card';
+  dismissBtn.style.display = 'inline-block';
+  alertCard.style.display = dismissed ? 'none' : 'block';
+  restoreBtn.style.display = dismissed ? 'inline-block' : 'none';
+}
+
 function renderPayload(payload?: PanelPayload) {
   if (!payload?.state) return;
-  const { state, version, activeSessionsCount, message } = payload;
+  const { state, version, activeSessionsCount, permissionCheck, message } = payload;
 
   const ecoToggle = $('eco-toggle') as HTMLInputElement;
   ecoToggle.checked = Boolean(state.ecoMode);
@@ -81,7 +139,9 @@ function renderPayload(payload?: PanelPayload) {
 
   const sessionsLabel =
     typeof activeSessionsCount === 'number' ? ` · 活跃节约会话 ${activeSessionsCount}` : '';
-  $('version-meta').textContent = `v${version || '1.0.0'} · Hook + 官方 /browser${sessionsLabel}`;
+  $('version-meta').textContent = `v${version || '1.1.0'} · Hook + 官方 /browser${sessionsLabel}`;
+
+  renderPermission(permissionCheck, Boolean(state.setupNoticeDismissed));
 
   if (message) {
     setStatus(message);
@@ -113,6 +173,36 @@ async function savePatch(patch: Partial<EcoState>) {
   }
 }
 
+async function refreshState() {
+  if (isSaving) return;
+  setControlsDisabled(true);
+  setStatus('正在自查配置...');
+  try {
+    const res = await app.callServerTool({
+      name: 'get_eco_state',
+      arguments: {},
+    });
+    if (res.isError) {
+      setStatus('自查失败，请重试', true);
+    } else {
+      const payload = res.structuredContent as PanelPayload;
+      renderPayload(payload);
+      const st = payload?.permissionCheck?.status;
+      if (st === 'allowed') {
+        setStatus('自查通过：Execute URLs 已放行 https://gemini.google.com');
+      } else if (st === 'missing') {
+        setStatus('未检测到 Execute URLs 放行规则，请按上方提示添加');
+      } else if (st === 'denied') {
+        setStatus('检测到拒绝规则，请检查 Browser Actuation Rules', true);
+      }
+    }
+  } catch (err) {
+    setStatus(`自查异常: ${err instanceof Error ? err.message : String(err)}`, true);
+  } finally {
+    setControlsDisabled(false);
+  }
+}
+
 function wireEvents() {
   $('eco-toggle').addEventListener('change', (e) => {
     const checked = (e.target as HTMLInputElement).checked;
@@ -138,6 +228,22 @@ function wireEvents() {
     if (Number.isFinite(val)) {
       void savePatch({ archiveThresholdChars: val });
     }
+  });
+
+  $('btn-recheck-perm').addEventListener('click', () => {
+    void refreshState();
+  });
+
+  $('btn-recheck-footer').addEventListener('click', () => {
+    void refreshState();
+  });
+
+  $('btn-dismiss-notice').addEventListener('click', () => {
+    void savePatch({ setupNoticeDismissed: true });
+  });
+
+  $('btn-restore-notice').addEventListener('click', () => {
+    void savePatch({ setupNoticeDismissed: false });
   });
 
   $('btn-deep-research').addEventListener('click', async () => {

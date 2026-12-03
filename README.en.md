@@ -29,6 +29,7 @@ When working in Antigravity, routine Q&A, architecture comparisons, copywriting,
   - `research-only`: Offloads only Deep Research and long documents (>2,000 chars).
 - **Persistent Single-Thread Chat**: Follow-up questions in the same conversation reuse the already-open Gemini Web tab via `send_message`—no repeated logins or page reloads.
 - **Privacy Redaction & 0-Token Digest**: `prepare-input.mjs` scans and redacts secrets before upload; `digest-report.mjs` verifies saved Markdown reports and returns a compact TOC + Executive Summary.
+- **Execute URLs Allowlist Self-Check**: The sidebar panel performs a read-only check on startup to verify whether `https://gemini.google.com` is allowed, displaying a dismissible first-time setup alert if missing.
 
 ---
 
