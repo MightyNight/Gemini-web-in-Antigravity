@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Web 节约模式</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--color-text-primary, #1e293b);
+      background: var(--color-background-primary, #ffffff);
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--color-background-secondary, #f8fafc);
+      border: 1px solid var(--color-border-primary, #e2e8f0);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .subtitle {
+      font-size: 11px;
+      color: var(--color-text-secondary, #64748b);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      width: fit-content;
+      margin-top: 6px;
+    }
+    .badge.on {
+      background: var(--color-background-success, rgba(16, 185, 129, 0.14));
+      color: var(--color-text-success, #059669);
+    }
+    .badge.off {
+      background: var(--color-background-tertiary, rgba(100, 116, 139, 0.12));
+      color: var(--color-text-secondary, #64748b);
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--color-border-secondary, #94a3b8);
+      border-radius: 999px;
+      transition: background 0.18s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      top: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: transform 0.18s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    }
+    .switch input:checked + .slider {
+      background: #10b981;
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+    .switch input:disabled + .slider {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .section-label {
+      font-size: 12px;
+      font-weight: 600;
+      margin: 0 0 8px 0;
+      color: var(--color-text-primary, #1e293b);
+    }
+    .profile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .profile-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--color-border-primary, #e2e8f0);
+      border-radius: 8px;
+      background: var(--color-background-primary, #ffffff);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .profile-item.active {
+      border-color: #10b981;
+    }
+    .profile-item input {
+      margin-top: 2px;
+      accent-color: #10b981;
+    }
+    .profile-title {
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .profile-desc {
+      font-size: 11px;
+      color: var(--color-text-secondary, #64748b);
+      margin-top: 2px;
+    }
+    .row-control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+    }
+    .row-control + .row-control {
+      border-top: 1px solid var(--color-border-primary, #e2e8f0);
+      margin-top: 4px;
+      padding-top: 10px;
+    }
+    select {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border-primary, #cbd5e1);
+      background: var(--color-background-primary, #ffffff);
+      color: var(--color-text-primary, #1e293b);
+      font-size: 12px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button.action-btn {
+      flex: 1 1 130px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--color-border-primary, #cbd5e1);
+      background: var(--color-background-primary, #ffffff);
+      color: var(--color-text-primary, #1e293b);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button.action-btn:hover:not(:disabled) {
+      border-color: #10b981;
+    }
+    button.action-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+    }
+    .checklist {
+      margin: 8px 0 0 0;
+      padding-left: 16px;
+      font-size: 11px;
+      color: var(--color-text-secondary, #64748b);
+    }
+    .checklist li {
+      margin-bottom: 4px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--color-background-tertiary, rgba(148, 163, 184, 0.18));
+    }
+    .status-line {
+      font-size: 11px;
+      color: var(--color-text-secondary, #64748b);
+      min-height: 16px;
+    }
+    .status-line.error {
+      color: var(--color-text-danger, #ef4444);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-row">
+        <div class="title-wrap">
+          <h1 class="title">Gemini Web 节约模式</h1>
+          <div class="subtitle" id="version-meta">v1.0.0 · Hook + 官方 /browser</div>
+        </div>
+        <label class="switch" title="开启或关闭全局节约模式">
+          <input type="checkbox" id="eco-toggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="badge off" id="eco-badge">已关闭 · 本地直连</div>
+      <div class="status-line" id="status-msg" style="margin-top: 6px;">正在同步状态...</div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Web 优先路由策略</div>
+      <div class="profile-list" id="profile-list">
+        <label class="profile-item" data-profile="balanced">
+          <input type="radio" name="routingProfile" value="balanced" />
+          <div>
+            <div class="profile-title">平衡优先（推荐）</div>
+            <div class="profile-desc">常规问答、文案、方案对比与 Deep Research 优先走 Web；代码/文件/敏感或直接回复更优时自动留本地。</div>
+          </div>
+        </label>
+        <label class="profile-item" data-profile="aggressive">
+          <input type="radio" name="routingProfile" value="aggressive" />
+          <div>
+            <div class="profile-title">深度省额</div>
+            <div class="profile-desc">除必须读写本地文件、编辑代码、跑终端或敏感凭据外，最大限度分流至 Gemini Web。</div>
+          </div>
+        </label>
+        <label class="profile-item" data-profile="research-only">
+          <input type="radio" name="routingProfile" value="research-only" />
+          <div>
+            <div class="profile-title">仅调研分流</div>
+            <div class="profile-desc">仅 Deep Research 与长文档（&gt;2000 字）解析走 Web，日常短对话保持本地直出。</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">自动化与落盘细节</div>
+      <div class="row-control">
+        <div>
+          <div class="profile-title">Deep Research 自动启动</div>
+          <div class="profile-desc">计划符合题意时自动点击 Start research，减少打断</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="dr-auto-toggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="row-control">
+        <div>
+          <div class="profile-title">长文自动落盘摘要阈值</div>
+          <div class="profile-desc">超过该字数自动存 Markdown 并回灌 0-Token 摘要</div>
+        </div>
+        <select id="threshold-select">
+          <option value="1500">1,500 字</option>
+          <option value="2000">2,000 字</option>
+          <option value="4000">4,000 字</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card" id="quick-actions-card" style="display: none;">
+      <div class="section-label">当前会话快捷动作</div>
+      <div class="btn-row">
+        <button class="action-btn" id="btn-deep-research">发起 Deep Research 调研</button>
+        <button class="action-btn" id="btn-check-eco">同步/测试节约路由</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>首次白名单配置与合规底线（1 分钟）</summary>
+        <ol class="checklist">
+          <li>打开 <code>Settings → Browser → Browser Actuation Rules</code>。</li>
+          <li>在 <code>Execute URLs</code> 中添加 <code>https://gemini.google.com</code> 为 <code>Allow</code>。</li>
+          <li>首次遇到登录跳转时，请在浏览器标签页手动登录个人/家庭组 Google 账号（确认 <b>Google AI Pro</b> 标识）后回复 <code>Signed in, continue</code>。</li>
+          <li>本插件仅通过官方 <code>/browser</code> 子代理协同，绝不自动输入密码、绕过验证或高频刷量。</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "gemini-web-eco-router": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/eco-hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

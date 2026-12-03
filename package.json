@@ -1,0 +1,25 @@
+{
+  "name": "gemini-web-in-antigravity",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "description": "Global Eco Mode sidebar switch, 0-token PreInvocation routing hook, and official /browser offload skill for Google Antigravity.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MightyNight/Gemini-web-in-Antigravity.git"
+  },
+  "scripts": {
+    "build": "node scripts/build-ui.mjs",
+    "review": "node scripts/adversarial-review.mjs",
+    "pack-release": "node scripts/pack-release.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}
